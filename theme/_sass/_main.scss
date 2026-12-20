@@ -97,6 +97,16 @@ body::before {
   height: 100%;
 }
 
+/* Keep labels readable on light Mermaid nodes in any site color mode. */
+.mermaid {
+  .nodeLabel,
+  .nodeLabel p,
+  .label text {
+    color: #1f2328;
+    fill: #1f2328;
+  }
+}
+
 .post-tags::before {
   content: "";
   display: block;
