@@ -40,59 +40,43 @@ jobs:
           COMMIT_MSG="$(git log -1 --pretty=format:%s)"
           echo "commit-msg=${COMMIT_MSG//$'\n'/ }" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout target repo
-        uses: actions/checkout@v7
+      - name: Sync output
+        id: sync-output
+        uses: ./.github/actions/sync-output
         with:
-          repository: ${{ env.TARGET_REPO }}
-          ref: ${{ env.TARGET_BRANCH }}
           token: ${{ secrets.CI_BOT_TOKEN }}
-          path: ${{ env.TARGET_PATH }}
+          source_path: site
+          target_repo: ${{ env.TARGET_REPO }}
+          target_path: ${{ env.TARGET_PATH }}
+          target_branch: ${{ env.TARGET_BRANCH }}
+          commit_message: ${{ steps.commit-msg.outputs.commit-msg }}
+          dry_run: ${{ env.DRY_RUN }}
 
-      - name: Sync site directory
-        run: |
-          rsync -av --delete --exclude=".git/" site/ "$TARGET_PATH/"
-
-      - name: Commit and push sync changes
-        id: sync-push
-        if: ${{ env.DRY_RUN != 'true' }}
-        shell: bash
-        env:
-          COMMIT_MSG: ${{ steps.commit-msg.outputs.commit-msg }}
-        run: |
-          set -euo pipefail
-          cd "$TARGET_PATH"
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-
-          if [[ -z "$(git status --porcelain)" ]]; then
-            echo "pushed=false" >> "$GITHUB_OUTPUT"
-            echo "commit_sha=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          git add -A
-          git commit -m "[sync] ${COMMIT_MSG}" \
-            -m "Source: PrimerPages/primerpages-dev@${GITHUB_SHA}" \
-            -m "Source path: site/"
-          git push origin "HEAD:${TARGET_BRANCH}"
-
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
-          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Wait for site.yml workflow status
+      - name: Wait for downstream site workflow
         id: commit-status
-        if: ${{ env.DRY_RUN != 'true' && steps.sync-push.outputs.pushed == 'true' }}
+        if: ${{ steps.sync-output.outputs.pushed == 'true' }}
         uses: ./.github/actions/wait-for-workflow-status
         with:
           token: ${{ secrets.CI_BOT_TOKEN }}
           repo: ${{ env.TARGET_REPO }}
           workflow: site.yml
-          commit_sha: ${{ steps.sync-push.outputs.commit_sha }}
+          commit_sha: ${{ steps.sync-output.outputs.commit_sha }}
 
-      - name: Summary
+      - name: Summarize sync
         if: always()
+        shell: bash
+        env:
+          DRY_RUN: ${{ env.DRY_RUN }}
+          SOURCE_PATH: site
+          TARGET_REPO: ${{ env.TARGET_REPO }}
+          SYNC_OUTCOME: ${{ steps.sync-output.outcome }}
+          SYNC_PUSHED: ${{ steps.sync-output.outputs.pushed }}
+          SYNC_COMMIT_SHA: ${{ steps.sync-output.outputs.commit_sha }}
+          COMMIT_STATUS: ${{ steps.commit-status.outputs.status || 'not checked' }}
         run: |
-          if [[ "$DRY_RUN" == "true" ]]; then
+          if [[ "$SYNC_OUTCOME" != "success" ]]; then
+            RESULT="$SYNC_OUTCOME"
+          elif [[ "$DRY_RUN" == "true" ]]; then
             RESULT="not pushed (dry run)"
           elif [[ "$SYNC_PUSHED" == "true" ]]; then
             RESULT="[$SYNC_COMMIT_SHA](https://github.com/${TARGET_REPO}/commit/${SYNC_COMMIT_SHA})"
@@ -100,15 +84,11 @@ jobs:
             RESULT="none (no file changes to sync)"
           fi
 
-          cat <<EOF >> "$GITHUB_STEP_SUMMARY"
-          ## Sync Site Summary
-          - Target repository: \`${TARGET_REPO}\`
-          - Dry run: \`${DRY_RUN}\`
-          - Commit: $RESULT
-          - Commit status: \`${COMMIT_STATUS}\`
-          EOF
-        env:
-          DRY_RUN: ${{ env.DRY_RUN }}
-          SYNC_PUSHED: ${{ steps.sync-push.outputs.pushed }}
-          SYNC_COMMIT_SHA: ${{ steps.sync-push.outputs.commit_sha }}
-          COMMIT_STATUS: ${{ steps.commit-status.outputs.status || 'not checked' }}
+          {
+            echo "## Sync Site Summary"
+            printf -- "- Source path: \`%s/\`\n" "$SOURCE_PATH"
+            printf -- "- Target repository: \`%s\`\n" "$TARGET_REPO"
+            printf -- "- Dry run: \`%s\`\n" "$DRY_RUN"
+            printf -- '- Commit: %s\n' "$RESULT"
+            printf -- "- Downstream workflow status: \`%s\`\n" "$COMMIT_STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"
