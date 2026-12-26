@@ -41,6 +41,16 @@ Use the `docs` layout for documentation pages with sidebar navigation, a table o
 
 Set `order` in each page's front matter to control the navigation order. To hide a page's table of contents, set `toc: false` in its front matter.
 
+## Show only the current section
+
+The sidebar and mobile menu show the full documentation navigation by default. To limit them to the current section, add this to `_config.yml`:
+
+```yaml
+docs_sidebar: section
+```
+
+For collections, the section is the page's `category`. With Awesome Nav, it is the top-level navigation group containing the page. Pages outside a section keep the full menus. Return to the documentation index to switch sections.
+
 ## Configure the edit link
 
 The `docs` layout can display an **Edit this page** link. By default, it uses the repository configured in `_config.yml` and targets the `main` branch:

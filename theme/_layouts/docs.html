@@ -11,28 +11,28 @@ Docs utilize collections to display content
 Get the collection
 ===================================
 {% endcomment %}
-{%- assign collection_name = page.collection %}
-{%- assign docs_name = page.docs_name | default: page.collection_name | default: "Documentation" %}
+{%- assign collection_name = page.collection | default: "docs" %}
 {%- assign docs = site[collection_name]%}
-{%- assign default_collection_index = site.baseurl | append: "/" | append: page.collection | append: "/index.html" %}
+{%- assign collection_root_url = "/" | append: collection_name | append: "/" %}
+{%- assign default_collection_index = collection_root_url | append: "index.html" %}
 {%- assign collection_index = page.index | default: default_collection_index %}
-{%- assign collection_page = docs | where_exp: "item", "item.url == collection_index" | first %}
-{% assign filtered_docs = site.docs | where_exp: "item", "item.url != collection_page.url" %}
+{%- assign collection_page = docs | concat: site.pages | where: "url", collection_index | first %}
+{%- if collection_page == nil and page.index == nil %}
+  {%- assign pretty_collection_index = collection_root_url | append: "index/" %}
+  {%- assign collection_page = docs | concat: site.pages | where_exp: "item", "item.url == collection_root_url or item.url == pretty_collection_index" | first %}
+{%- endif %}
+{% assign filtered_docs = docs | where_exp: "item", "item.url != collection_page.url" %}
 {% comment %}
 ===================================
 Group by category
 ===================================
 {% endcomment %}
+{%- if site.docs_sidebar == "section" and page.category != blank and page.url != collection_page.url %}
+  {%- assign section_docs = filtered_docs | where: "category", page.category %}
+  {%- assign filtered_docs = section_docs | default: filtered_docs %}
+{%- endif %}
 {% assign doc_categories = filtered_docs | group_by: "category" %}
 {%- assign default_category = page.default_category | default: "" %}
-{% comment %}
-===================================
-Set display info
-===================================
-{% endcomment %}
-{%- assign h_height = 150 %}{% comment %}The height of the header{% endcomment %}
-{%- assign c_height = 0 %}{% comment %}The height of the collection link {% endcomment %}
-{%- assign s_height = 0 %}{% comment %} The height of the section header {% endcomment %}
 {% comment %}
 ===================================
 Set edit url
@@ -47,75 +47,54 @@ Set edit url
 {%- if site.awesome_nav and site.awesome_nav.enabled and page.awesome_nav %}
   {%- assign awesome_nav_enabled = true %}
 {%- endif %}
-{%- assign awesome_nav_root = site.awesome_nav.root %}
-{%- assign awesome_nav_root_url = awesome_nav_root | append: "/" %}
-{%- assign awesome_nav_index = site.pages | where: "url", awesome_nav_root_url | first %}
+{%- if awesome_nav_enabled %}
+  {%- assign awesome_nav_root = site.awesome_nav.root %}
+  {%- if awesome_nav_root == nil %}
+    {%- assign awesome_nav_root = "docs" %}
+  {%- endif %}
+  {%- assign awesome_nav_root_url = awesome_nav_root | strip | prepend: "/" | append: "/" | replace: "//", "/" %}
+  {%- if page.awesome_nav_dir != nil %}
+    {%- assign root_breadcrumb = page.breadcrumbs | first %}
+    {%- assign awesome_nav_root_url = root_breadcrumb.url | default: awesome_nav_root_url %}
+  {%- endif %}
+  {%- assign docs_nav = page.awesome_nav | where_exp: "item", "item.url != awesome_nav_root_url or item.children.size > 0" %}
+  {%- assign current_nav_url = page.url | replace: "/index.html", "/" %}
+  {%- if site.docs_sidebar == "section" and current_nav_url != awesome_nav_root_url %}
+    {%- assign active_section = docs_nav | where_exp: "item", "item.contains_current == true and item.children.size > 0" %}
+    {%- assign docs_nav = active_section | default: docs_nav %}
+  {%- endif %}
+  {%- assign other_docs = docs_nav | where_exp: "item", "item.url != current_nav_url or item.children.size > 0" %}
+{%- else %}
+  {%- assign other_docs = filtered_docs | where_exp: "item", "item.url != page.url" %}
+{%- endif %}
 <div class="d-xl-flex">
+    {% if other_docs.size > 0 %}
     <div class="Layout bgColor-default border-right d-none d-xl-block">
         <div class="Layout-sidebar position-sticky"
             style="top: var(--topbar-height, 150px); height: calc(100vh - var(--topbar-height, 150px));"
             >
-            <nav>
-                {%- assign c_height = 38 %}{% comment %}The height of the collection link {% endcomment %}
-                {%- assign s_height = 55 %}{% comment %} The height of the section header {% endcomment %}
+            <nav class="height-full bg-primary overflow-y-auto pt-3 pb-3" aria-label="Docs navigation">
                 {% if awesome_nav_enabled %}
-                <div class="d-none px-4 pb-3 border-bottom d-xl-block"
-                    style="height: calc({{c_height}}px + {{s_height}}px);">
-                    <div class="pt-3">
-                        <a class="f6 pl-2 pr-5 ml-n1 pb-1 color-fg-default"
-                            href="{{ awesome_nav_root_url | relative_url }}">
-                            <span class="octicon octicon-arrow-left-16 mr-1"></span>
-                            {{ docs_name }}
-                        </a>
-                    </div>
-                    <h2 class="pt-3">
-                        <div class="d-block pl-1 mb-2 h3 color-fg-default no-underline">
-                            {{ awesome_nav_index.title | default: "Docs" }}
-                        </div>
-                    </h2>
-                </div>
-                {% elsif collection_page %}
-                <div class="d-none px-4 pb-3 border-bottom d-xl-block"
-                    style="height: calc({{c_height}}px + {{s_height}}px);">
-                    <div class="pt-3">
-                        
-                        <a class="f6 pl-2 pr-5 ml-n1 pb-1 color-fg-default"
-                            href="{{ collection_page.url | relative_url }}">
-                            <span class="octicon octicon-arrow-left-16 mr-1"></span>
-                            {{ docs_name }}
-                        </a>
-                        
-                    </div>
-                    <h2 class="pt-3">
-                        <div class="d-block pl-1 mb-2 h3 color-fg-default no-underline">
-                            {{ collection_page.title | capitalize }}
-                        </div>
-                    </h2>
-                </div>
+                {% include awesome-nav-sidebar.html nav=docs_nav %}
+                {% else %}
+                {% include collection-sidebar.html categories=doc_categories current_page_url=page.url excluded_url=collection_page.url default_category=default_category %}
                 {% endif %}
-                <div class="d-none d-xl-block bg-primary overflow-y-auto flex-shrink-0 pb-3"
-                    style="height: calc(100vh - var(--topbar-height, 150px) - {{c_height}}px - {{s_height}}px);">
-                    <div class="pt-3">
-                        {% if awesome_nav_enabled %}
-                        {% include awesome-nav-sidebar.html nav=page.awesome_nav %}
-                        {% else %}
-                        {% include collection-sidebar.html categories=doc_categories current_page_url=page.url excluded_url=category_page.url default_category=default_category %}
-                        {% endif %}
-                    </div>
-                </div>
             </nav>
         </div>
     </div>
+    {% endif %}
     <div class="container-xl flex-1  p-responsive pb-6">
         {% include version-warning.html %}
         <div class="py-4 d-flex">
+            {% if other_docs.size > 0 %}
             <div class="d-xl-none">
                 {% if awesome_nav_enabled %}
-                {% include awesome-nav-menu.html nav=page.awesome_nav name=docs_name index_url=awesome_nav_root_url %}
+                {% include awesome-nav-menu.html nav=docs_nav hide_title=true %}
                 {% else %}
-                {% include collection-menu.html collection=docs name=docs_name index=collection_page %}
+                {% include collection-menu.html collection=filtered_docs hide_title=true default_category=default_category %}
                 {% endif %}
             </div>
+            {% endif %}
             {% if awesome_nav_enabled %}
             {% include awesome-nav-breadcrumbs.html %}
             {% else %}

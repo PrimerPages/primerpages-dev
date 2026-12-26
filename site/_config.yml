@@ -84,6 +84,9 @@ search:
   enabled: true
   max_results: 8
 
+# Show only the current documentation section in the desktop and mobile menus.
+docs_sidebar: section
+
 ####################
 # Navigation links
 nav:

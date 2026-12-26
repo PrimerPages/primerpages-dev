@@ -8,6 +8,8 @@
     - collection: The Jekyll collection to display.
     - name: Display name for the collection header.
     - index: Optional index page object for the collection (e.g., site.docs_index).
+    - default_category: Optional heading for uncategorized items. Pass an empty string to omit it.
+    - hide_title: Omit the menu title when true.
     - id (default: "collection-menu"): HTML ID for the menu container (useful when multiple menus are present).
 
   Example Usage:
@@ -20,6 +22,10 @@
 {%- assign collection_id = include.id | default: "collection-menu" %}
 {% comment %}computed variables{% endcomment %}
 {%- assign index_url = collection_index.url %}
+{%- assign menu_default_category = include.default_category %}
+{%- if menu_default_category == nil %}
+    {%- assign menu_default_category = collection_name %}
+{%- endif %}
 {%- assign collection_without_index = collection | where_exp: "item", "item.url != index_url" %}
 
 <script>
@@ -43,20 +49,22 @@
         <div class="SelectMenu-modal">
 
             <div class="SelectMenu-header">
+                {%- unless include.hide_title %}
                 <div tabindex="-1" class="SelectMenu-title" id="github-logo">
-                    {%- if collection_index %}
-                    <a href="{{ collection_index.url | relative_url }}"
+                    {%- if index_url %}
+                    <a href="{{ index_url | relative_url }}"
                         class="AppHeader-link d-flex flex-items-center no-underline mr-3">
-                        <span class="h3 color-fg-default text-bold">{{ collection_name }}</span>
+                        <span class="h3 color-fg-default text-bold">{{ collection_name | escape }}</span>
                     </a>
                     {%- else %}
                     <div class="AppHeader-link d-flex flex-items-center no-underline mr-3">
-                        <span class="h3 color-fg-default text-bold">{{ collection_name }}</span>
+                        <span class="h3 color-fg-default text-bold">{{ collection_name | escape }}</span>
                     </div>
                     {%- endif %}
                 </div>
-                <div class="d-flex flex-justify-end">
-                    <button class="SelectMenu-closeButton close-menu" type="button">
+                {%- endunless %}
+                <div class="d-flex flex-justify-end ml-auto">
+                    <button class="SelectMenu-closeButton close-menu" type="button" aria-label="Close navigation menu">
                         <span class="octicon octicon-x-16"></span>
                     </button>
                 </div>
@@ -64,8 +72,10 @@
             <div class="SideNav border overflow-y-auto">
                 {%- assign collection_categories = collection_without_index | group_by: "category" %}
                 {%- for category in collection_categories %}
-                {%- assign category_name = category.name | default: collection_name %}
+                {%- assign category_name = category.name | default: menu_default_category %}
+                {%- if category_name != "" %}
                 <div class="SideNav-item no-underline h4">{{ category_name | capitalize }}</div>
+                {%- endif %}
                 {%- for nav_item in category.items %}
                 {%- if nav_item.url and nav_item.title %}
                 <a href="{{ nav_item.url | relative_url }}" class="SideNav-item" role="menuitem" {% if page.url contains nav_item.url
