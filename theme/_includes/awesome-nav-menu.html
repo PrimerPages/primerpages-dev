@@ -7,10 +7,14 @@
     - nav: Navigation items to render.
     - name: Display name for the menu header.
     - index_url: Optional URL for the docs root page.
+    - hide_title: Omit the menu title when true.
     - id (default: "awesome-nav-menu"): HTML ID for the menu container.
 {%- endcomment -%}
 
-{%- assign nav_items = include.nav | default: page.awesome_nav %}
+{%- assign nav_items = include.nav %}
+{%- if nav_items == nil %}
+    {%- assign nav_items = page.awesome_nav %}
+{%- endif %}
 {%- assign menu_name = include.name | default: "Documentation" %}
 {%- assign menu_index_url = include.index_url %}
 {%- assign menu_id = include.id | default: "awesome-nav-menu" %}
@@ -37,30 +41,25 @@
             type="button" aria-label="Close navigation menu"></button>
         <div class="awesome-nav-menu-panel position-fixed top-0 left-0 bottom-0 color-bg-default border-right d-flex flex-column">
             <div class="d-flex flex-justify-between flex-items-center p-3 border-bottom">
+                {%- unless include.hide_title %}
                 <div tabindex="-1" class="SelectMenu-title">
                     {%- if menu_index_url %}
                     <a href="{{ menu_index_url | relative_url }}"
                         class="AppHeader-link d-flex flex-items-center no-underline mr-3">
-                        <span class="h3 color-fg-default text-bold">{{ menu_name }}</span>
+                        <span class="h3 color-fg-default text-bold">{{ menu_name | escape }}</span>
                     </a>
                     {%- else %}
                     <div class="AppHeader-link d-flex flex-items-center no-underline mr-3">
-                        <span class="h3 color-fg-default text-bold">{{ menu_name }}</span>
+                        <span class="h3 color-fg-default text-bold">{{ menu_name | escape }}</span>
                     </div>
                     {%- endif %}
                 </div>
-                <button class="SelectMenu-closeButton close-menu" type="button">
+                {%- endunless %}
+                <button class="SelectMenu-closeButton close-menu ml-auto" type="button" aria-label="Close navigation menu">
                     <span class="octicon octicon-x-16"></span>
                 </button>
             </div>
             <div class="SideNav color-bg-default flex-1 overflow-y-auto pl-1">
-                {%- if menu_index_url %}
-                <a href="{{ menu_index_url | relative_url }}" class="SideNav-item border-0" role="menuitem">
-                    {{ menu_name }}
-                </a>
-                {%- else %}
-                <div class="SideNav-item no-underline h4 border-0">{{ menu_name }}</div>
-                {%- endif %}
                 {% include awesome-nav-menu-tree.html items=nav_items %}
             </div>
         </div>
